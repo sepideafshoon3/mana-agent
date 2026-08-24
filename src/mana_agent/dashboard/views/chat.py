@@ -18,9 +18,79 @@ def _conversation_label(title: str, conversation_id: str) -> str:
     return f"{title[:40]} · {conversation_id[-8:]}"
 
 
+def _inject_chat_theme() -> None:
+    """Scoped, presentation-only styling for this page. No logic here."""
+    st.markdown(
+        """
+        <style>
+        :root{
+          --mana-bg:#0a0e1a;--mana-panel:#0d1326;--mana-border:rgba(255,255,255,.08);
+          --mana-text:#e5e9f5;--mana-muted:#8b93a7;
+          --mana-blue:#3b82f6;--mana-cyan:#22d3ee;--mana-purple:#8b5cf6;--mana-teal:#2dd4bf;
+        }
+        .stApp{
+          background:
+            radial-gradient(circle at 10% 0%, rgba(59,130,246,.06), transparent 35%),
+            radial-gradient(circle at 90% 10%, rgba(139,92,246,.06), transparent 35%),
+            var(--mana-bg);
+        }
+        section[data-testid="stSidebar"]{
+          background:#0b1120;border-right:1px solid var(--mana-border);
+        }
+        section[data-testid="stSidebar"] h3{
+          background:linear-gradient(135deg,#a78bfa,#818cf8,#38bdf8);
+          -webkit-background-clip:text;background-clip:text;color:transparent;
+          font-weight:800;
+        }
+        h1{
+          background:linear-gradient(135deg,#a78bfa,#818cf8,#38bdf8);
+          -webkit-background-clip:text;background-clip:text;color:transparent;
+          filter:drop-shadow(0 0 18px rgba(99,102,241,.25));
+        }
+        [data-testid="stCaptionContainer"]{color:var(--mana-muted) !important}
+        .stButton>button{
+          background:linear-gradient(135deg,var(--mana-blue),var(--mana-cyan));
+          color:#04121a;border:0;border-radius:10px;font-weight:700;
+          box-shadow:0 4px 16px rgba(34,211,238,.25);
+        }
+        .stButton>button:hover{filter:brightness(1.06)}
+        .stButton>button:disabled{
+          background:rgba(255,255,255,.06);color:var(--mana-muted);box-shadow:none;
+        }
+        div[data-baseweb="select"]>div, .stTextInput input{
+          background:var(--mana-panel) !important;color:var(--mana-text) !important;
+          border:1px solid var(--mana-border) !important;border-radius:10px !important;
+        }
+        div[data-baseweb="select"]>div:focus-within, .stTextInput input:focus{
+          border-color:var(--mana-teal) !important;
+          box-shadow:0 0 0 1px var(--mana-teal) !important;
+        }
+        [data-testid="stMetric"]{
+          background:var(--mana-panel);border:1px solid var(--mana-border);
+          border-radius:12px;padding:10px 14px;
+        }
+        [data-testid="stMetricValue"]{
+          background:linear-gradient(135deg,var(--mana-blue),var(--mana-cyan));
+          -webkit-background-clip:text;background-clip:text;color:transparent;
+        }
+        [data-testid="stMetricLabel"]{color:var(--mana-muted)}
+        div[data-testid="stExpander"]{
+          background:var(--mana-panel);border:1px solid var(--mana-border);border-radius:12px;
+        }
+        div[data-testid="stAlert"]{
+          background:var(--mana-panel);border:1px solid var(--mana-border);border-radius:12px;
+        }
+        code, .stMarkdown code{color:#5eead4;background:#0f1830}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render(root: Path | None = None) -> None:
     root = root or find_mana_root()
     service = conversation_service_for_root(root)
+    _inject_chat_theme()
     st.header("Chat")
     st.caption(
         "Persistent multi-conversation chat over the Mana-Agent Ask/chat stack. "

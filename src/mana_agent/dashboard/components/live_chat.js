@@ -7,11 +7,13 @@
 
   const terminal = new Set(["success", "failed", "cancelled", "timed_out"]);
   const text = (value) => String(value == null ? "" : value);
-  const metaOf = (event) => event.metadata || event.details || event.payload || {};
+  const metaOf = (event) =>
+    event.metadata || event.details || event.payload || {};
   const eventType = (event) => text(event.type || event.event_type);
   const eventStatus = (event) => text(event.status || "running");
   const eventSequence = (event) => Number(event.sequence || 0);
-  const eventTime = (event) => text(event.started_at || event.timestamp || event.created_at);
+  const eventTime = (event) =>
+    text(event.started_at || event.timestamp || event.created_at);
 
   function createState(sessionId) {
     return {
@@ -33,7 +35,12 @@
 
   function messageId(message) {
     const meta = message.metadata || {};
-    return text(message.message_id || message.id || meta.message_id || meta.client_message_id);
+    return text(
+      message.message_id ||
+        message.id ||
+        meta.message_id ||
+        meta.client_message_id,
+    );
   }
 
   function applyMessage(state, message) {
@@ -46,12 +53,16 @@
       id,
       message_id: id,
       role: text(message.role || previous.role || "system"),
-      content: text(message.content != null ? message.content : previous.content),
+      content: text(
+        message.content != null ? message.content : previous.content,
+      ),
       status: text(message.status || previous.status || "success"),
       optimistic: false,
       error: text(message.error || previous.error),
       created_at: text(message.created_at || previous.created_at),
-      updated_at: text(message.updated_at || message.created_at || previous.updated_at),
+      updated_at: text(
+        message.updated_at || message.created_at || previous.updated_at,
+      ),
     });
     return state;
   }
@@ -79,29 +90,32 @@
     const meta = metaOf(event);
     return text(
       event.tool_call_id ||
-      meta.tool_call_id ||
-      meta.call_id ||
-      event.parent_event_id ||
-      event.event_id ||
-      event.id
+        meta.tool_call_id ||
+        meta.call_id ||
+        event.parent_event_id ||
+        event.event_id ||
+        event.id,
     );
   }
 
   function assistantId(event) {
     const meta = metaOf(event);
-    return text(meta.message_id || `assistant_${event.execution_id || event.turn_id || "active"}`);
+    return text(
+      meta.message_id ||
+        `assistant_${event.execution_id || event.turn_id || "active"}`,
+    );
   }
 
   function eventSummary(event) {
     const meta = metaOf(event);
     return text(
       meta.delta ||
-      event.delta ||
-      event.output_preview ||
-      event.summary ||
-      event.message ||
-      meta.result_summary ||
-      meta.progress
+        event.delta ||
+        event.output_preview ||
+        event.summary ||
+        event.message ||
+        meta.result_summary ||
+        meta.progress,
     );
   }
 
@@ -120,30 +134,57 @@
     const summary = eventSummary(event);
     const logs = [...previous.logs];
     const progress = [...previous.progress];
-    if ((type === "tool.stdout" || type === "tool.stderr" || type.startsWith("log.")) && summary) {
+    if (
+      (type === "tool.stdout" ||
+        type === "tool.stderr" ||
+        type.startsWith("log.")) &&
+      summary
+    ) {
       logs.push(summary);
     } else if (type === "tool.progress" && summary) {
       progress.push(summary);
     }
     const status = eventStatus(event);
-    const resolvedStatus = terminal.has(previous.status) && !terminal.has(status)
-      ? previous.status
-      : status;
+    const resolvedStatus =
+      terminal.has(previous.status) && !terminal.has(status)
+        ? previous.status
+        : status;
     state.tools.set(id, {
       ...previous,
       id,
-      name: text(meta.tool_name || event.tool_name || previous.name || event.title || "tool"),
-      arguments: meta.arguments || meta.args || meta.args_summary || previous.arguments || "",
+      name: text(
+        meta.tool_name ||
+          event.tool_name ||
+          previous.name ||
+          event.title ||
+          "tool",
+      ),
+      arguments:
+        meta.arguments ||
+        meta.args ||
+        meta.args_summary ||
+        previous.arguments ||
+        "",
       status: resolvedStatus,
       progress,
       logs,
-      result: text(meta.result_summary || (type === "tool.finished" ? summary : previous.result)),
-      error: text(event.error || meta.error || (type === "tool.failed" ? summary : previous.error)),
+      result: text(
+        meta.result_summary ||
+          (type === "tool.finished" ? summary : previous.result),
+      ),
+      error: text(
+        event.error ||
+          meta.error ||
+          (type === "tool.failed" ? summary : previous.error),
+      ),
       started_at: text(previous.started_at || eventTime(event)),
       completed_at: terminal.has(resolvedStatus)
         ? text(previous.completed_at || event.ended_at || eventTime(event))
         : "",
-      duration_ms: event.duration_ms != null ? Number(event.duration_ms) : previous.duration_ms,
+      duration_ms:
+        event.duration_ms != null
+          ? Number(event.duration_ms)
+          : previous.duration_ms,
       run_id: text(event.execution_id || event.turn_id || previous.run_id),
       last_sequence: eventSequence(event),
       details: { ...event, metadata: meta },
@@ -155,10 +196,19 @@
     const id = assistantId(event);
     const runId = text(event.execution_id || event.turn_id || "active");
     const temporaryId = `assistant_${runId}`;
-    if (type === "turn.finished" && id !== temporaryId && state.messages.has(temporaryId)) {
+    if (
+      type === "turn.finished" &&
+      id !== temporaryId &&
+      state.messages.has(temporaryId)
+    ) {
       const temporary = state.messages.get(temporaryId);
       const canonical = state.messages.get(id) || {};
-      state.messages.set(id, { ...temporary, ...canonical, id, message_id: id });
+      state.messages.set(id, {
+        ...temporary,
+        ...canonical,
+        id,
+        message_id: id,
+      });
       state.messages.delete(temporaryId);
     }
     const previous = state.messages.get(id) || {
@@ -180,8 +230,10 @@
         .join("");
     }
     const meta = metaOf(event);
-    if (type === "turn.finished" && meta.content != null) previous.content = text(meta.content);
-    previous.status = type === "assistant.started" ? "streaming" : eventStatus(event);
+    if (type === "turn.finished" && meta.content != null)
+      previous.content = text(meta.content);
+    previous.status =
+      type === "assistant.started" ? "streaming" : eventStatus(event);
     previous.optimistic = false;
     previous.updated_at = eventTime(event);
     previous.run_id = runId;
@@ -197,7 +249,9 @@
       ...previous,
       message_id: id,
       role: "user",
-      content: text(meta.content || event.summary || event.message || previous.content),
+      content: text(
+        meta.content || event.summary || event.message || previous.content,
+      ),
       status: "success",
       created_at: text(previous.created_at || eventTime(event)),
       execution_id: text(event.execution_id || event.turn_id),
@@ -206,7 +260,8 @@
 
   function markRunFailed(state, event) {
     const runId = text(event.execution_id || event.turn_id);
-    const error = eventSummary(event) || text(event.error) || "Execution failed.";
+    const error =
+      eventSummary(event) || text(event.error) || "Execution failed.";
     for (const message of state.messages.values()) {
       if (text(message.execution_id || message.run_id) === runId) {
         message.status = eventStatus(event);
@@ -227,26 +282,66 @@
       state.seenSequences.add(sequence);
       state.lastSequence = Math.max(state.lastSequence, sequence);
     } else {
-      const key = [event.event_id || event.id, eventType(event), eventStatus(event), eventSummary(event)].join("|");
+      const key = [
+        event.event_id || event.id,
+        eventType(event),
+        eventStatus(event),
+        eventSummary(event),
+      ].join("|");
       if (state.seenUnsequenced.has(key)) return state;
       state.seenUnsequenced.add(key);
     }
     const type = eventType(event);
     const metadata = metaOf(event);
-    if (type.startsWith("context.") || type.startsWith("cost.") || type.startsWith("budget.")) {
-      state.contextBudget = { ...state.contextBudget, ...metadata, event_type: type, status: eventStatus(event) };
+    if (
+      type.startsWith("context.") ||
+      type.startsWith("cost.") ||
+      type.startsWith("budget.")
+    ) {
+      state.contextBudget = {
+        ...state.contextBudget,
+        ...metadata,
+        event_type: type,
+        status: eventStatus(event),
+      };
     }
     const permissionRequestId = text(metadata.permission_request_id);
     const inboxItemId = text(metadata.inbox_item_id);
-    if ((type === "computer.waiting_permission" || type === "server.waiting_approval" || type === "api.waiting_approval" || type === "action.approval.required") && permissionRequestId) {
-      const authorityId = type === "action.approval.required" && inboxItemId ? inboxItemId : permissionRequestId;
+    if (
+      (type === "computer.waiting_permission" ||
+        type === "server.waiting_approval" ||
+        type === "api.waiting_approval" ||
+        type === "action.approval.required") &&
+      permissionRequestId
+    ) {
+      const authorityId =
+        type === "action.approval.required" && inboxItemId
+          ? inboxItemId
+          : permissionRequestId;
       const request = {
         requestId: authorityId,
         scope: text(metadata.permission_scope),
-        preview: typeof (metadata.approval_display || metadata.preview) === "object"
-          ? JSON.stringify(metadata.approval_display || metadata.preview, null, 2)
-          : text(metadata.approval_display || metadata.preview || event.title || eventSummary(event)),
-        kind: type === "server.waiting_approval" ? "server" : type === "api.waiting_approval" ? "api" : type === "action.approval.required" ? "transactional" : "computer",
+        preview:
+          typeof (metadata.approval_display || metadata.preview) === "object"
+            ? JSON.stringify(
+                metadata.approval_display || metadata.preview,
+                null,
+                2,
+              )
+            : text(
+                metadata.approval_display ||
+                  metadata.preview ||
+                  event.title ||
+                  eventSummary(event),
+              ),
+        kind:
+          type === "server.waiting_approval"
+            ? "server"
+            : type === "api.waiting_approval"
+              ? "api"
+              : type === "action.approval.required"
+                ? "transactional"
+                : "computer",
         status: "pending",
         decision: "",
       };
@@ -254,7 +349,14 @@
         request.actionId = text(metadata.action_id);
       }
       state.permissionRequests.set(authorityId, request);
-    } else if ((type === "computer.permission_decided" || type === "server.approval_decided" || type === "api.approval_decided" || type === "action.approval.granted" || type === "action.approval.denied") && permissionRequestId) {
+    } else if (
+      (type === "computer.permission_decided" ||
+        type === "server.approval_decided" ||
+        type === "api.approval_decided" ||
+        type === "action.approval.granted" ||
+        type === "action.approval.denied") &&
+      permissionRequestId
+    ) {
       const previous = state.permissionRequests.get(permissionRequestId) || {
         requestId: permissionRequestId,
       };
@@ -266,18 +368,27 @@
     } else if (type === "turn.resume_requested") {
       const reqId = text(metadata.approval_request_id) || permissionRequestId;
       if (reqId) {
-        const previous = state.permissionRequests.get(reqId) || { requestId: reqId };
+        const previous = state.permissionRequests.get(reqId) || {
+          requestId: reqId,
+        };
         state.permissionRequests.set(reqId, {
           ...previous,
           status: "resuming",
         });
       }
     }
-    if (type === "message.accepted" || type === "turn.started" && metaOf(event).role === "user") {
+    if (
+      type === "message.accepted" ||
+      (type === "turn.started" && metaOf(event).role === "user")
+    ) {
       applyAcceptedMessage(state, event);
     } else if (type.startsWith("tool.") || type.startsWith("command.")) {
       applyTool(state, event);
-    } else if (type === "assistant.started" || type === "assistant.delta" || type === "turn.finished") {
+    } else if (
+      type === "assistant.started" ||
+      type === "assistant.delta" ||
+      type === "turn.finished"
+    ) {
       applyAssistant(state, event);
       if (type === "turn.finished") {
         const reqId = text(metadata.approval_request_id);
@@ -290,14 +401,28 @@
         }
       }
     }
-    const activityKey = text(event.event_id || event.id || `sequence-${sequence}`);
-    if (!type.startsWith("tool.") && type !== "assistant.delta" && type !== "assistant.started" && type !== "message.accepted") {
-      state.activities.set(`${activityKey}:${type}:${sequence}`, { ...event, sequence });
+    const activityKey = text(
+      event.event_id || event.id || `sequence-${sequence}`,
+    );
+    if (
+      !type.startsWith("tool.") &&
+      type !== "assistant.delta" &&
+      type !== "assistant.started" &&
+      type !== "message.accepted"
+    ) {
+      state.activities.set(`${activityKey}:${type}:${sequence}`, {
+        ...event,
+        sequence,
+      });
     }
     if (type === "turn.finished") {
       state.submitting = false;
       state.runStatus = eventStatus(event);
-    } else if (type === "error" || type.endsWith(".cancelled") || eventStatus(event) === "failed") {
+    } else if (
+      type === "error" ||
+      type.endsWith(".cancelled") ||
+      eventStatus(event) === "failed"
+    ) {
       markRunFailed(state, event);
     } else if (eventStatus(event) === "running") {
       state.runStatus = "running";
@@ -309,7 +434,9 @@
     if (!action || !action.type) return state;
     if (action.type === "hydrate") {
       for (const message of action.messages || []) applyMessage(state, message);
-      for (const event of [...(action.events || [])].sort((a, b) => eventSequence(a) - eventSequence(b))) {
+      for (const event of [...(action.events || [])].sort(
+        (a, b) => eventSequence(a) - eventSequence(b),
+      )) {
         applyEvent(state, event);
       }
     } else if (action.type === "optimistic") {
@@ -320,7 +447,9 @@
       const message = state.messages.get(text(action.messageId));
       if (message) {
         message.status = "failed";
-        message.error = text(message.error || action.error || "Submission failed.");
+        message.error = text(
+          message.error || action.error || "Submission failed.",
+        );
         message.optimistic = false;
       }
       state.submitting = false;
@@ -356,30 +485,174 @@
   function init(config) {
     const mount = document.getElementById(config.mountId);
     const state = createState(config.sessionId);
-    reduce(state, { type: "hydrate", messages: config.messages, events: config.events });
+    reduce(state, {
+      type: "hydrate",
+      messages: config.messages,
+      events: config.events,
+    });
     let socket = null;
     let reconnects = 0;
     let closed = false;
 
     mount.innerHTML = `
       <style>
-        #mana-live-chat,#mana-live-chat *{box-sizing:border-box} #mana-live-chat{color:#e8eaed;background:transparent;font:14px ui-sans-serif,system-ui}
-        .shell{display:flex;flex-direction:column;height:${Number(config.height || 680)}px;border:1px solid #ffffff22;border-radius:12px;overflow:hidden}
-        .status{padding:8px 12px;border-bottom:1px solid #ffffff18;color:#aeb4bd;display:flex;gap:10px;align-items:center}
-        .dot{width:8px;height:8px;border-radius:50%;background:#f59e0b}.dot.ok{background:#22c55e}
-        .timeline{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-        .message{max-width:88%;padding:10px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
-        .user{align-self:flex-end;background:#2563eb}.assistant{align-self:flex-start;background:#272b33}
-        .meta{font-size:11px;opacity:.72;margin-top:5px}.failed{border:1px solid #ef4444}.sending{opacity:.72}
-        .tool,.activity{background:#171a20;border:1px solid #ffffff1c;border-radius:9px;padding:8px 10px}
-        .running{border-color:#f59e0b88}.success{border-color:#22c55e66}.failed-card{border-color:#ef444488}
-        summary{cursor:pointer}.tool pre{white-space:pre-wrap;max-height:220px;overflow:auto;color:#cbd5e1}
-        form{display:flex;gap:8px;padding:10px;border-top:1px solid #ffffff18} textarea{flex:1;min-height:44px;max-height:120px;resize:vertical;border-radius:9px;padding:10px;background:#11141a;color:#fff;border:1px solid #ffffff28}
-        button{border:0;border-radius:9px;padding:0 18px;background:#2563eb;color:#fff;font-weight:600}button:disabled{opacity:.45}
-        .permission{border-color:#f59e0b88}.permission-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-        .permission-actions button{min-height:34px;padding:6px 12px}.permission-actions .deny{background:#b91c1c}
-        .permission-state{margin-top:7px;color:#aeb4bd}.permission-error{margin-top:7px;color:#fca5a5}
-        .error{color:#fca5a5}.logs{font-size:12px;color:#aeb4bd;white-space:pre-wrap}
+        html,body{margin:0;background:#0a0e1a}
+        #mana-live-chat,#mana-live-chat *{box-sizing:border-box}
+        #mana-live-chat{
+          color:#e5e9f5;background:transparent;
+          font:14px ui-sans-serif,system-ui;
+          --mana-blue:#3b82f6;--mana-cyan:#22d3ee;--mana-purple:#8b5cf6;--mana-teal:#2dd4bf;
+        }
+        .shell{
+          display:flex;flex-direction:column;height:${Number(config.height || 680)}px;
+          background:#0d1326;
+          border:1px solid rgba(255,255,255,.08);
+          border-radius:16px;overflow:hidden;
+          box-shadow:0 0 0 1px rgba(59,130,246,.04) inset, 0 24px 60px rgba(0,0,0,.35);
+        }
+        .status{
+          padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);
+          color:#8b93a7;display:flex;gap:10px;align-items:center;
+          background:#0b1120;font-size:12px;letter-spacing:.02em;
+        }
+        .dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;box-shadow:0 0 8px #f59e0b}
+        .dot.ok{background:#22d3ee;box-shadow:0 0 8px #22d3ee}
+        .contextMeter{color:#5b6478;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}
+        .timeline{
+          flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;
+          background:
+            radial-gradient(circle at 15% 0%, rgba(59,130,246,.06), transparent 40%),
+            radial-gradient(circle at 85% 100%, rgba(139,92,246,.06), transparent 40%);
+        }
+        .message {
+          max-width: 88%;
+          padding: 11px 14px;
+          border-radius: 14px;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          line-height: 1.55;
+        }
+
+        .user {
+          align-self: flex-end;
+          background: linear-gradient(135deg,#3b82f6,#2563eb);
+          color: #f5f8ff;
+          border: 0;
+          box-shadow: 0 6px 18px rgba(37,99,235,.35);
+          border-bottom-right-radius: 5px;
+        }
+
+        .assistant {
+          align-self: flex-start;
+          background: #111a30;
+          color: #d7dcec;
+          border: 1px solid rgba(255,255,255,.08);
+          border-left: 3px solid #2dd4bf;
+          border-bottom-left-radius: 5px;
+          max-width: 88%;
+        }
+
+        .meta {
+          font-size: 11px;
+          color: #5b6478;
+          margin-top: 5px;
+        }
+
+        .failed {
+          border: 1px solid #f87171;
+        }
+
+        .sending {
+          opacity: .7;
+        }
+        .failed .meta.error, .error{color:#fb7185}
+        .tool {
+          background: #0f1830;
+          border: 1px solid rgba(255,255,255,.08);
+          border-radius: 10px;
+          padding: 7px 10px;
+          color:#d7dcec;
+        }
+
+        .activity {
+          background: transparent;
+          border: 0;
+          border-radius: 4px;
+          padding: 3px 8px;
+          color: #5eead4;
+          font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .activity > div:first-child {
+          color: #5eead4;
+        }
+        .activity > div:first-child::before{content:"› ";color:#3b82f6}
+
+        .activity.is-running > div:first-child {
+          animation: mana-pulse 1.4s ease-in-out infinite;
+        }
+
+        @keyframes mana-pulse {
+          0%, 100% { opacity: .45; }
+          50% { opacity: .95; }
+        }
+
+        .running {
+          border-color: rgba(245,158,11,.35);
+        }
+
+        .success {
+          border-color: rgba(45,212,191,.3);
+        }
+
+        .failed-card {
+          border-color: rgba(248,113,113,.4);
+        }
+        summary{cursor:pointer;color:#d7dcec}
+        .tool pre{white-space:pre-wrap;max-height:220px;overflow:auto;color:#7dd3fc;background:#0a0e1a;border-radius:8px;padding:8px;border:1px solid rgba(255,255,255,.06)}
+        form {
+          display: flex;
+          align-items: stretch;
+          gap: 0;
+          margin: 10px;
+          padding: 5px 5px 5px 20px;
+          border-radius: 30px;
+          position: sticky;
+          bottom: 10px;
+          z-index: 20;
+          background: linear-gradient(135deg, rgba(59,130,246,.28), rgba(139,92,246,.18));
+          border: 1px solid rgba(255,255,255,.14);
+          box-shadow: 0 8px 28px rgba(59,130,246,.18), inset 0 1px 0 rgba(255,255,255,.08);
+          backdrop-filter: blur(18px) saturate(180%);
+          -webkit-backdrop-filter: blur(18px) saturate(180%);
+        }
+
+        textarea {
+          flex: 1;
+          min-height: 40px;
+          max-height: 120px;
+          resize: none;
+          align-self: center;
+          border-radius: 20px;
+          padding: 10px 8px;
+          background: transparent;
+          color: #f2f5fc;
+          border: 0;
+          outline: none;
+          font-family:inherit;
+        }
+        textarea::placeholder{color:rgba(226,232,246,.55)}
+        button{flex-shrink:0;border:0;padding:0 24px;border-radius:24px;background:linear-gradient(135deg,#3b82f6,#22d3ee);color:#04121a;font-weight:700;font-size:14px;box-shadow:0 4px 16px rgba(34,211,238,.35)}
+        button:disabled{opacity:.4;box-shadow:none}
+        button:not(:disabled):hover{filter:brightness(1.08)}
+        button:not(:disabled):active{transform:scale(.97)}
+        .permission{border-color:rgba(245,158,11,.5)}.permission-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+        .permission-actions button{min-height:34px;padding:6px 12px;background:linear-gradient(135deg,#3b82f6,#22d3ee);color:#04121a}
+        .permission-actions .deny{background:#b91c1c;color:#fff}
+        .permission-state{margin-top:7px;color:#8b93a7}.permission-error{margin-top:7px;color:#fb7185}
+        .logs{font-size:12px;color:#8b93a7;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
         @media(max-width:520px){.message{max-width:96%}.shell{border-radius:7px}.timeline{padding:8px}}
       </style>
       <div class="shell"><div class="status"><span class="dot"></span><span class="statusText">Connecting to live events…</span><span class="contextMeter"></span></div>
@@ -402,33 +675,84 @@
       return node;
     };
     const render = () => {
-      const nearBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 80;
+      const nearBottom =
+        timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 80;
       timeline.replaceChildren();
       const rows = [];
-      for (const message of state.messages.values()) rows.push({ kind: "message", time: message.created_at || "", sequence: 0, value: message });
-      for (const tool of state.tools.values()) rows.push({ kind: "tool", time: tool.started_at || "", sequence: tool.first_sequence || 0, value: tool });
-      for (const activity of state.activities.values()) rows.push({ kind: "activity", time: eventTime(activity), sequence: activity.sequence || 0, value: activity });
-      rows.sort((a, b) => a.time.localeCompare(b.time) || a.sequence - b.sequence);
+      for (const message of state.messages.values())
+        rows.push({
+          kind: "message",
+          time: message.created_at || "",
+          sequence: 0,
+          value: message,
+        });
+      for (const tool of state.tools.values())
+        rows.push({
+          kind: "tool",
+          time: tool.started_at || "",
+          sequence: tool.first_sequence || 0,
+          value: tool,
+        });
+      for (const activity of state.activities.values())
+        rows.push({
+          kind: "activity",
+          time: eventTime(activity),
+          sequence: activity.sequence || 0,
+          value: activity,
+        });
+      rows.sort(
+        (a, b) => a.time.localeCompare(b.time) || a.sequence - b.sequence,
+      );
       for (const row of rows) {
         if (row.kind === "message") {
           const item = row.value;
           const node = document.createElement("div");
           node.className = `message ${item.role === "user" ? "user" : "assistant"} ${item.status === "failed" ? "failed" : ""} ${item.optimistic ? "sending" : ""}`;
-          addText(node, "div", item.content || (item.status === "streaming" ? "…" : ""));
-          const meta = item.error ? `${item.status} · ${item.error}` : item.optimistic ? "sending…" : item.status === "streaming" ? "streaming…" : "";
-          if (meta) addText(node, "div", meta, `meta ${item.error ? "error" : ""}`);
+          addText(
+            node,
+            "div",
+            item.content || (item.status === "streaming" ? "…" : ""),
+          );
+          const meta = item.error
+            ? `${item.status} · ${item.error}`
+            : item.optimistic
+              ? "sending…"
+              : item.status === "streaming"
+                ? "streaming…"
+                : "";
+          if (meta)
+            addText(node, "div", meta, `meta ${item.error ? "error" : ""}`);
           timeline.appendChild(node);
         } else if (row.kind === "tool") {
           const tool = row.value;
           const node = document.createElement("details");
           node.className = `tool ${tool.status === "running" ? "running" : tool.status === "success" ? "success" : "failed-card"}`;
-          const elapsed = tool.status === "running" && tool.started_at ? ` · ${Math.max(0, (Date.now() - Date.parse(tool.started_at)) / 1000).toFixed(1)}s` : tool.duration_ms != null ? ` · ${(tool.duration_ms / 1000).toFixed(2)}s` : "";
-          addText(node, "summary", `${tool.status === "running" ? "⏳" : tool.status === "success" ? "✅" : "❌"} ${tool.name} · ${tool.status}${elapsed}`);
-          if (tool.arguments) addText(node, "div", `Arguments: ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments)}`, "logs");
-          if (tool.progress.length) addText(node, "div", tool.progress.join("\n"), "logs");
-          if (tool.logs.length) addText(node, "div", tool.logs.join("\n"), "logs");
-          if (tool.result) addText(node, "div", `Result: ${tool.result}`, "logs");
-          if (tool.error) addText(node, "div", `Error: ${tool.error}`, "logs error");
+          const elapsed =
+            tool.status === "running" && tool.started_at
+              ? ` · ${Math.max(0, (Date.now() - Date.parse(tool.started_at)) / 1000).toFixed(1)}s`
+              : tool.duration_ms != null
+                ? ` · ${(tool.duration_ms / 1000).toFixed(2)}s`
+                : "";
+          addText(
+            node,
+            "summary",
+            `${tool.status === "running" ? "⏳" : tool.status === "success" ? "✅" : "❌"} ${tool.name} · ${tool.status}${elapsed}`,
+          );
+          if (tool.arguments)
+            addText(
+              node,
+              "div",
+              `Arguments: ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments)}`,
+              "logs",
+            );
+          if (tool.progress.length)
+            addText(node, "div", tool.progress.join("\n"), "logs");
+          if (tool.logs.length)
+            addText(node, "div", tool.logs.join("\n"), "logs");
+          if (tool.result)
+            addText(node, "div", `Result: ${tool.result}`, "logs");
+          if (tool.error)
+            addText(node, "div", `Error: ${tool.error}`, "logs error");
           addText(node, "pre", JSON.stringify(tool.details || {}, null, 2));
           timeline.appendChild(node);
         } else {
@@ -438,37 +762,88 @@
           const metadata = metaOf(event);
           const permissionRequestId = text(metadata.permission_request_id);
           const inboxItemId = text(metadata.inbox_item_id);
-          if ((type === "computer.waiting_permission" || type === "server.waiting_approval" || type === "api.waiting_approval" || type === "action.approval.required") && permissionRequestId) {
+          if (
+            (type === "computer.waiting_permission" ||
+              type === "server.waiting_approval" ||
+              type === "api.waiting_approval" ||
+              type === "action.approval.required") &&
+            permissionRequestId
+          ) {
             node.className = "activity permission";
-            const authorityId = type === "action.approval.required" && inboxItemId ? inboxItemId : permissionRequestId;
+            const authorityId =
+              type === "action.approval.required" && inboxItemId
+                ? inboxItemId
+                : permissionRequestId;
             const request = state.permissionRequests.get(authorityId) || {};
-            const serverApproval = type === "server.waiting_approval" || request.kind === "server";
-            const apiApproval = type === "api.waiting_approval" || request.kind === "api";
-            const transactionalApproval = type === "action.approval.required" || request.kind === "transactional";
-            addText(node, "div", serverApproval ? "Server action approval required" : apiApproval ? "API request approval required" : transactionalApproval ? "Transactional action approval required" : "Computer permission required");
-            addText(node, "div", request.preview || metadata.preview || event.title, "logs");
-            addText(node, "div", `Scope: ${request.scope || metadata.permission_scope || ""}`, "meta");
-            if (request.status === "completed" || request.status === "approved" || request.status === "denied" || request.status === "decided") {
-              const badgeText = request.status === "completed"
-                ? "Completed · Resumed"
-                : request.status === "approved"
-                ? "Approved · Executed"
-                : `Decision: ${request.decision || request.status}`;
+            const serverApproval =
+              type === "server.waiting_approval" || request.kind === "server";
+            const apiApproval =
+              type === "api.waiting_approval" || request.kind === "api";
+            const transactionalApproval =
+              type === "action.approval.required" ||
+              request.kind === "transactional";
+            addText(
+              node,
+              "div",
+              serverApproval
+                ? "Server action approval required"
+                : apiApproval
+                  ? "API request approval required"
+                  : transactionalApproval
+                    ? "Transactional action approval required"
+                    : "Computer permission required",
+            );
+            addText(
+              node,
+              "div",
+              request.preview || metadata.preview || event.title,
+              "logs",
+            );
+            addText(
+              node,
+              "div",
+              `Scope: ${request.scope || metadata.permission_scope || ""}`,
+              "meta",
+            );
+            if (
+              request.status === "completed" ||
+              request.status === "approved" ||
+              request.status === "denied" ||
+              request.status === "decided"
+            ) {
+              const badgeText =
+                request.status === "completed"
+                  ? "Completed · Resumed"
+                  : request.status === "approved"
+                    ? "Approved · Executed"
+                    : `Decision: ${request.decision || request.status}`;
               addText(node, "div", badgeText, "permission-state");
               if (request.result) addText(node, "div", request.result, "logs");
-            } else if (request.status === "resuming" || permissionBusy.has(authorityId)) {
-              addText(node, "div", "Approving & Resuming...", "permission-state");
+            } else if (
+              request.status === "resuming" ||
+              permissionBusy.has(authorityId)
+            ) {
+              addText(
+                node,
+                "div",
+                "Approving & Resuming...",
+                "permission-state",
+              );
             } else {
               const actions = document.createElement("div");
               actions.className = "permission-actions";
-              const choices = serverApproval || apiApproval || transactionalApproval
-                ? [["Deny", "deny", "deny"], ["Approve once", "approve", ""]]
-                : [
-                    ["Deny", "deny", "deny"],
-                    ["Allow once", "allow_once", ""],
-                    ["This session", "allow_session", ""],
-                    ["Always", "always", ""],
-                  ];
+              const choices =
+                serverApproval || apiApproval || transactionalApproval
+                  ? [
+                      ["Deny", "deny", "deny"],
+                      ["Approve once", "approve", ""],
+                    ]
+                  : [
+                      ["Deny", "deny", "deny"],
+                      ["Allow once", "allow_once", ""],
+                      ["This session", "allow_session", ""],
+                      ["Always", "always", ""],
+                    ];
               for (const [label, decision, className] of choices) {
                 const decisionButton = document.createElement("button");
                 decisionButton.type = "button";
@@ -480,29 +855,57 @@
                   permissionErrors.delete(authorityId);
                   render();
                   try {
-                    const permissionPath = serverApproval ? "server-approvals" : apiApproval ? "api-approvals" : transactionalApproval ? "transactional-actions" : "computer-permissions";
-                    const requestTarget = transactionalApproval ? authorityId : permissionRequestId;
+                    const permissionPath = serverApproval
+                      ? "server-approvals"
+                      : apiApproval
+                        ? "api-approvals"
+                        : transactionalApproval
+                          ? "transactional-actions"
+                          : "computer-permissions";
+                    const requestTarget = transactionalApproval
+                      ? authorityId
+                      : permissionRequestId;
                     const response = await fetch(
                       `${config.apiBase}/api/v1/conversations/${encodeURIComponent(config.sessionId)}/${permissionPath}/${encodeURIComponent(requestTarget)}`,
                       {
                         method: "POST",
-                        headers: { "Content-Type": "application/json", ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}) },
+                        headers: {
+                          "Content-Type": "application/json",
+                          ...(config.token
+                            ? { Authorization: `Bearer ${config.token}` }
+                            : {}),
+                        },
                         body: JSON.stringify({ decision, root: config.root }),
                       },
                     );
                     const payload = await response.json();
-                    if (!response.ok) throw new Error(payload.detail || payload.error || `HTTP ${response.status}`);
-                    const resultMessage = text(payload.answer || (payload.result && (payload.result.answer || payload.result.message)));
-                    if (payload.assistant_message) applyMessage(state, payload.assistant_message);
+                    if (!response.ok)
+                      throw new Error(
+                        payload.detail ||
+                          payload.error ||
+                          `HTTP ${response.status}`,
+                      );
+                    const resultMessage = text(
+                      payload.answer ||
+                        (payload.result &&
+                          (payload.result.answer || payload.result.message)),
+                    );
+                    if (payload.assistant_message)
+                      applyMessage(state, payload.assistant_message);
                     state.permissionRequests.set(authorityId, {
                       ...request,
                       requestId: authorityId,
-                      status: payload.status || (payload.approved ? "completed" : "denied"),
+                      status:
+                        payload.status ||
+                        (payload.approved ? "completed" : "denied"),
                       decision,
                       result: resultMessage,
                     });
                   } catch (error) {
-                    permissionErrors.set(authorityId, error.message || String(error));
+                    permissionErrors.set(
+                      authorityId,
+                      error.message || String(error),
+                    );
                   } finally {
                     permissionBusy.delete(authorityId);
                     render();
@@ -512,22 +915,45 @@
               }
               node.appendChild(actions);
               if (permissionErrors.has(authorityId)) {
-                addText(node, "div", permissionErrors.get(authorityId), "permission-error");
+                addText(
+                  node,
+                  "div",
+                  permissionErrors.get(authorityId),
+                  "permission-error",
+                );
               }
             }
           } else {
-            node.className = "activity";
-            addText(node, "div", `${event.title || type} · ${eventStatus(event)}`);
-            if (eventSummary(event)) addText(node, "div", eventSummary(event), "logs");
+            node.className = `activity${eventStatus(event) === "running" ? " is-running" : ""}`;
+            addText(
+              node,
+              "div",
+              `${event.title || type} · ${eventStatus(event)}`,
+            );
+            if (eventSummary(event))
+              addText(node, "div", eventSummary(event), "logs");
             if (type.startsWith("media_generation_")) {
               const mediaLabel = [
                 metadata.media_type,
-                metadata.provider && metadata.model ? `${metadata.provider}/${metadata.model}` : "",
-                metadata.progress != null ? `${Math.round(Number(metadata.progress) * 100)}%` : "",
-              ].filter(Boolean).join(" · ");
+                metadata.provider && metadata.model
+                  ? `${metadata.provider}/${metadata.model}`
+                  : "",
+                metadata.progress != null
+                  ? `${Math.round(Number(metadata.progress) * 100)}%`
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
               if (mediaLabel) addText(node, "div", mediaLabel, "meta");
-              if (metadata.artifact_id) addText(node, "div", `Artifact: ${metadata.artifact_id}`, "logs");
-              if (metadata.error) addText(node, "div", metadata.error, "permission-error");
+              if (metadata.artifact_id)
+                addText(
+                  node,
+                  "div",
+                  `Artifact: ${metadata.artifact_id}`,
+                  "logs",
+                );
+              if (metadata.error)
+                addText(node, "div", metadata.error, "permission-error");
             }
             if (type === "canvas.createSurface") {
               const link = document.createElement("a");
@@ -546,7 +972,11 @@
       submitButton.disabled = !state.socketReady || state.submitting;
       dot.classList.toggle("ok", state.socketReady);
       statusText.textContent = state.socketReady
-        ? state.submitting || state.runStatus === "running" || state.runStatus === "starting" ? "Agent is working · live" : "Live events connected"
+        ? state.submitting ||
+          state.runStatus === "running" ||
+          state.runStatus === "starting"
+          ? "Agent is working · live"
+          : "Live events connected"
         : "Reconnecting to live events…";
       const budget = state.contextBudget || {};
       const breakdown = budget.breakdown || {};
@@ -558,8 +988,12 @@
       if (nearBottom) timeline.scrollTop = timeline.scrollHeight;
     };
 
-    const dispatchEvent = (event) => { reduce(state, { type: "event", event }); render(); };
-    const socketUrl = () => `${config.wsBase}/api/v1/ws/conversations/${encodeURIComponent(config.sessionId)}?root=${encodeURIComponent(config.root)}&replay_limit=1000&after_sequence=${state.lastSequence}${config.token ? `&token=${encodeURIComponent(config.token)}` : ""}`;
+    const dispatchEvent = (event) => {
+      reduce(state, { type: "event", event });
+      render();
+    };
+    const socketUrl = () =>
+      `${config.wsBase}/api/v1/ws/conversations/${encodeURIComponent(config.sessionId)}?root=${encodeURIComponent(config.root)}&replay_limit=1000&after_sequence=${state.lastSequence}${config.token ? `&token=${encodeURIComponent(config.token)}` : ""}`;
     const switchSession = (sessionId) => {
       const replacementId = text(sessionId);
       if (!replacementId || replacementId === config.sessionId) return;
@@ -585,16 +1019,25 @@
           if (document.referrer) {
             const origin = new URL(document.referrer).origin;
             const host = new URL(origin).hostname;
-            if (origin === window.location.origin || host === "localhost" || host === "127.0.0.1") {
+            if (
+              origin === window.location.origin ||
+              host === "localhost" ||
+              host === "127.0.0.1"
+            ) {
               return origin;
             }
           }
-        } catch (_error) { /* fall through */ }
+        } catch (_error) {
+          /* fall through */
+        }
         return window.location.origin;
       })();
       window.parent.postMessage(
-        { type: "mana-live-chat.session-replaced", conversationId: replacementId },
-        parentOrigin
+        {
+          type: "mana-live-chat.session-replaced",
+          conversationId: replacementId,
+        },
+        parentOrigin,
       );
       if (socket) socket.close();
     };
@@ -614,7 +1057,8 @@
       socket.onclose = () => {
         reduce(state, { type: "socket", ready: false });
         render();
-        if (!closed) setTimeout(connect, Math.min(10000, 400 * Math.pow(2, reconnects++)));
+        if (!closed)
+          setTimeout(connect, Math.min(10000, 400 * Math.pow(2, reconnects++)));
       };
       socket.onerror = () => socket.close();
     };
@@ -624,29 +1068,64 @@
       const content = input.value.trim();
       if (!content || state.submitting || !state.socketReady) return;
       const id = `client_${Date.now().toString(36)}_${crypto.randomUUID().replaceAll("-", "")}`;
-      reduce(state, { type: "optimistic", message: { message_id: id, content, created_at: new Date().toISOString() } });
+      reduce(state, {
+        type: "optimistic",
+        message: {
+          message_id: id,
+          content,
+          created_at: new Date().toISOString(),
+        },
+      });
       input.value = "";
       render();
       try {
-        const response = await fetch(`${config.apiBase}/api/v1/conversations/${encodeURIComponent(config.sessionId)}/messages`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}) },
-          body: JSON.stringify({ content, client_message_id: id, root: config.root }),
-        });
+        const response = await fetch(
+          `${config.apiBase}/api/v1/conversations/${encodeURIComponent(config.sessionId)}/messages`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(config.token
+                ? { Authorization: `Bearer ${config.token}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              content,
+              client_message_id: id,
+              root: config.root,
+            }),
+          },
+        );
         const payload = await response.json();
-        if (!response.ok) throw new Error(payload.detail || payload.error || `HTTP ${response.status}`);
+        if (!response.ok)
+          throw new Error(
+            payload.detail || payload.error || `HTTP ${response.status}`,
+          );
         // Commands such as /new replace the canonical session. They have no
         // turn.finished event, so explicitly bind the live client to the
         // replacement instead of leaving the old, deleted session "working".
-        if (payload.conversation_id && payload.conversation_id !== config.sessionId) {
+        if (
+          payload.conversation_id &&
+          payload.conversation_id !== config.sessionId
+        ) {
           switchSession(payload.conversation_id);
           render();
           return;
         }
-        reduce(state, { type: "hydrate", messages: [payload.user_message, payload.assistant_message].filter(Boolean), events: payload.events || [] });
+        reduce(state, {
+          type: "hydrate",
+          messages: [payload.user_message, payload.assistant_message].filter(
+            Boolean,
+          ),
+          events: payload.events || [],
+        });
         render();
       } catch (error) {
-        reduce(state, { type: "submit_failed", messageId: id, error: error.message || String(error) });
+        reduce(state, {
+          type: "submit_failed",
+          messageId: id,
+          error: error.message || String(error),
+        });
         render();
       }
     });
@@ -657,16 +1136,30 @@
       }
     });
     const elapsedTimer = setInterval(() => {
-      if ([...state.tools.values()].some((tool) => tool.status === "running")) render();
+      if ([...state.tools.values()].some((tool) => tool.status === "running"))
+        render();
     }, 250);
-    window.addEventListener("beforeunload", () => {
-      closed = true;
-      clearInterval(elapsedTimer);
-      if (socket) socket.close();
-    }, { once: true });
+    window.addEventListener(
+      "beforeunload",
+      () => {
+        closed = true;
+        clearInterval(elapsedTimer);
+        if (socket) socket.close();
+      },
+      { once: true },
+    );
     render();
     connect();
-    return { state, reduce, snapshot: () => snapshot(state), close: () => { closed = true; if (socket) socket.close(); clearInterval(elapsedTimer); } };
+    return {
+      state,
+      reduce,
+      snapshot: () => snapshot(state),
+      close: () => {
+        closed = true;
+        if (socket) socket.close();
+        clearInterval(elapsedTimer);
+      },
+    };
   }
 
   return { createState, reduce, snapshot, init };

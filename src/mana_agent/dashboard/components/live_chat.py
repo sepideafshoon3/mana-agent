@@ -37,7 +37,7 @@ def live_chat_html(
     safe_config = script_json(config)
     return (
         '<!doctype html><html><head><meta charset="utf-8"></head>'
-        '<body style="margin:0"><div id="mana-live-chat"></div><script>'
+        '<body style="margin:0;background:#0a0e1a"><div id="mana-live-chat"></div><script>'
         + script
         + f"\nManaLiveChat.init({safe_config});</script></body></html>"
     )
