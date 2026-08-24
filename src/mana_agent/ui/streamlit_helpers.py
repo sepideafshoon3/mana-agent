@@ -538,10 +538,15 @@ def run_dashboard_chat(
     from mana_agent.gateway import AgentChatGateway
 
     settings = Settings()
-    if not getattr(settings, "openai_api_key", ""):
-        message = "OPENAI_API_KEY is not configured. No model action was executed."
+
+    from mana_agent.config.inference_provider import resolve_inference_connection
+
+    try:
+        resolve_inference_connection(settings)
+    except Exception as exc:
+        message = str(exc)
         _emit("error", "Missing API key", message=message, status="failed")
-        raise RuntimeError(message)
+        raise RuntimeError(message) from exc
 
     cache_key = (str(root.resolve()), str(conversation_id or "dashboard-default"))
     gw = _dashboard_gateway_cache().get(cache_key)
